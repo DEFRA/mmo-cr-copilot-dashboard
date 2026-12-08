@@ -115,8 +115,14 @@ export function parseDateTime(date, time) {
   if (!d || !t) {
     return null
   }
-  const [day, month, year] = [Number(d[1]), Number(d[2]) - 1, Number(d[3])]
-  const parsed = new Date(year, month, day, Number(t[1]), Number(t[2]))
+  const [, dayStr, monthStr, yearStr] = d
+  const [, hourStr, minuteStr] = t
+  const [day, month, year] = [
+    Number(dayStr),
+    Number(monthStr) - 1,
+    Number(yearStr)
+  ]
+  const parsed = new Date(year, month, day, Number(hourStr), Number(minuteStr))
   return parsed.getDate() === day && parsed.getMonth() === month ? parsed : null
 }
 

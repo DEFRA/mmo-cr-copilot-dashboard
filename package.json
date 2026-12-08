@@ -89,7 +89,7 @@
   },
   "overrides": {
     "@typescript-eslint/typescript-estree": {
-      "minimatch": "11.0.5"
+      "minimatch": "11.0.9"
     },
     "blankie": {
       "@hapi/joi": "npm:joi@17.13.9"
@@ -98,7 +98,7 @@
       "joi": "$joi"
     },
     "nodemon": {
-      "minimatch": "11.0.5"
+      "minimatch": "11.0.9"
     }
   }
 }

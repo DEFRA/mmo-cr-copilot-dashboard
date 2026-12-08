@@ -166,9 +166,9 @@ export function RepositoryMappingPanel({
   const submitKey = (event) => {
     event.preventDefault()
     const key = keyEdit.value.trim()
-    const problem = sonarKeyError(key, keyEdit.hadKey)
-    if (problem) {
-      keyFailed(problem)
+    const keyError = sonarKeyError(key, keyEdit.hadKey)
+    if (keyError) {
+      keyFailed(keyError)
       return
     }
     void saveKey(keyEdit.fullName, key || null)
