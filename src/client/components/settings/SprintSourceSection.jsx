@@ -40,33 +40,29 @@ function radioItems(boards, jira) {
   return items
 }
 
-/** Settings → JIRA: where the project's sprints come from, a Jira board or a fixed period. */
-export function SprintSourceSection({ project, onSaved, onDirtyChange }) {
-  const radiosId = useId()
-  const { boards, status } = useJiraBoards(project?.slug)
-  const jira = project?.jira
-  const saved = savedChoice(jira)
-  const [picked, setPicked] = useState(null)
+function successText(choice, board) {
+  const lead = 'Sprint source saved.'
+  if (choice === NONE) {
+    return `${lead} Sprints use the fixed sprint period.`
+  }
+  return board?.label
+    ? `${lead} Sprints come from the Jira board ${board.label}.`
+    : `${lead} Sprints come from the Jira board.`
+}
+
+/** Saves the chosen board, or none; keeps the success notice and the failure for the page. */
+function useSourceSave({ project, boards, onSaved, onDirtyChange }) {
   const [saving, setSaving] = useState(false)
   const [notice, setNotice] = useState(null)
   const [failure, setFailure] = useState(null)
-  const choice = picked ?? saved
-  const dirty = choice !== saved
 
-  const choose = (value) => {
+  const clear = () => {
     setNotice(null)
     setFailure(null)
-    setPicked(value)
-    onDirtyChange?.(value !== saved)
   }
 
-  const submit = async (event) => {
-    event.preventDefault()
-    if (saving || !dirty) {
-      return
-    }
-    setNotice(null)
-    setFailure(null)
+  const save = async (choice, reset) => {
+    clear()
     setSaving(true)
     try {
       await checkedWrite(
@@ -78,16 +74,8 @@ export function SprintSourceSection({ project, onSaved, onDirtyChange }) {
         { fallback: SAVE_FAILED, notFound: 'That project no longer exists' }
       )
       const board = boards.find((b) => String(b.id) === choice)
-      setNotice({
-        id: Date.now(),
-        text:
-          choice === NONE
-            ? 'Sprint source saved. Sprints use the fixed sprint period.'
-            : board?.label
-              ? `Sprint source saved. Sprints come from the Jira board ${board.label}.`
-              : 'Sprint source saved. Sprints come from the Jira board.'
-      })
-      setPicked(null)
+      setNotice({ id: Date.now(), text: successText(choice, board) })
+      reset()
       onDirtyChange?.(false)
       onSaved?.()
     } catch (err) {
@@ -97,14 +85,28 @@ export function SprintSourceSection({ project, onSaved, onDirtyChange }) {
     }
   }
 
-  const items = radioItems(boards, jira)
-  const noBoards = status === 'success' && items.length === 0
+  return { saving, notice, failure, clear, save }
+}
 
+/** What the boards request is doing: loading, failed, or nothing to choose from. */
+function BoardsStatus({ status, noBoards }) {
   return (
-    <section aria-labelledby={`${radiosId}-heading`}>
-      <h3 className="govuk-heading-s" id={`${radiosId}-heading`}>
-        Sprint source
-      </h3>
+    <>
+      {status === 'loading' && <output>Loading Jira boards…</output>}
+      {status === 'error' && <ErrorMessage>{LOAD_FAILED}</ErrorMessage>}
+      {noBoards && (
+        <InsetText>
+          No Jira scrum boards were found for this project. Sprints use the
+          fixed sprint period below.
+        </InsetText>
+      )}
+    </>
+  )
+}
+
+function Notices({ notice, failure, radiosId }) {
+  return (
+    <>
       {notice && (
         <NotificationBanner key={notice.id} type="success" autoFocus>
           {notice.text}
@@ -116,40 +118,92 @@ export function SprintSourceSection({ project, onSaved, onDirtyChange }) {
           errors={[{ href: `#${radiosId}`, text: failure.text }]}
         />
       )}
-      {status === 'loading' && (
-        <p className="govuk-body" role="status">
-          Loading Jira boards…
-        </p>
-      )}
-      {status === 'error' && <ErrorMessage>{LOAD_FAILED}</ErrorMessage>}
-      {noBoards && (
-        <InsetText>
-          No Jira scrum boards were found for this project. Sprints use the
-          fixed sprint period below.
-        </InsetText>
-      )}
+    </>
+  )
+}
+
+function SourceForm({
+  radiosId,
+  items,
+  choice,
+  failure,
+  detected,
+  disabled,
+  saving,
+  onChoose,
+  onSubmit
+}) {
+  return (
+    <form onSubmit={onSubmit} noValidate>
+      <Radios
+        idPrefix={radiosId}
+        name="sprint-source"
+        legend="Where do sprints come from?"
+        legendSize="s"
+        errorMessage={failure?.text}
+        items={[...items, { value: NONE, text: 'Use a fixed sprint period' }]}
+        value={choice}
+        onChange={onChoose}
+      />
+      {detected && <InsetText>Detected automatically from Jira.</InsetText>}
+      <Button type="submit" disabled={disabled}>
+        {saving ? 'Saving…' : 'Save sprint source'}
+      </Button>
+    </form>
+  )
+}
+
+/** Settings → JIRA: where the project's sprints come from, a Jira board or a fixed period. */
+export function SprintSourceSection({ project, onSaved, onDirtyChange }) {
+  const radiosId = useId()
+  const { boards, status } = useJiraBoards(project?.slug)
+  const jira = project?.jira
+  const saved = savedChoice(jira)
+  const [picked, setPicked] = useState(null)
+  const { saving, notice, failure, clear, save } = useSourceSave({
+    project,
+    boards,
+    onSaved,
+    onDirtyChange
+  })
+  const choice = picked ?? saved
+  const dirty = choice !== saved
+
+  const choose = (value) => {
+    clear()
+    setPicked(value)
+    onDirtyChange?.(value !== saved)
+  }
+
+  const submit = (event) => {
+    event.preventDefault()
+    if (!saving && dirty) {
+      save(choice, () => setPicked(null))
+    }
+  }
+
+  const items = radioItems(boards, jira)
+  const noBoards = status === 'success' && items.length === 0
+
+  return (
+    <section aria-labelledby={`${radiosId}-heading`}>
+      <h3 className="govuk-heading-s" id={`${radiosId}-heading`}>
+        Sprint source
+      </h3>
+      <Notices notice={notice} failure={failure} radiosId={radiosId} />
+      <BoardsStatus status={status} noBoards={noBoards} />
       {status === 'success' && !noBoards && (
-        <form onSubmit={submit} noValidate>
-          <Radios
-            idPrefix={radiosId}
-            name="sprint-source"
-            legend="Where do sprints come from?"
-            legendSize="s"
-            errorMessage={failure?.text}
-            items={[
-              ...items,
-              { value: NONE, text: 'Use a fixed sprint period' }
-            ]}
-            value={choice}
-            onChange={choose}
-          />
-          {jira?.boardSource === 'detected' && (
-            <InsetText>Detected automatically from Jira.</InsetText>
-          )}
-          <Button type="submit" disabled={saving || !dirty}>
-            {saving ? 'Saving…' : 'Save sprint source'}
-          </Button>
-        </form>
+        <SourceForm
+          radiosId={radiosId}
+          items={items}
+          choice={choice}
+          failure={failure}
+          detected={jira?.boardSource === 'detected'}
+          disabled={saving || !dirty}
+          saving={saving}
+          onChoose={choose}
+          onSubmit={submit}
+        />
       )}
     </section>
   )

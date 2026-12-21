@@ -6,14 +6,17 @@ import { buildRedisClient } from '../redis-client.js'
 import { config } from '#/config/config.js'
 import { logError, logInfo } from '#/server/common/helpers/logging/trace-log.js'
 
+const LOG_JOURNEY = 'STARTUP'
+const LOG_ENTITY = 'SESSION-CACHE'
+
 export function getCacheEngine(engine) {
   const logger = createLogger()
 
   if (engine === 'redis') {
     logInfo({
       logger,
-      journey: 'STARTUP',
-      entity: 'SESSION-CACHE',
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
       fn: 'getCacheEngine',
       message: 'REDIS'
     })
@@ -24,8 +27,8 @@ export function getCacheEngine(engine) {
   if (config.get('isProduction')) {
     logError({
       logger,
-      journey: 'STARTUP',
-      entity: 'SESSION-CACHE',
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
       fn: 'getCacheEngine',
       message: 'MEMORY-IN-PRODUCTION'
     })
@@ -33,8 +36,8 @@ export function getCacheEngine(engine) {
 
   logInfo({
     logger,
-    journey: 'STARTUP',
-    entity: 'SESSION-CACHE',
+    journey: LOG_JOURNEY,
+    entity: LOG_ENTITY,
     fn: 'getCacheEngine',
     message: 'MEMORY'
   })

@@ -10,6 +10,8 @@ import {
 } from '#/server/common/helpers/entra-client.js'
 import { logInfo, logWarn } from '#/server/common/helpers/logging/trace-log.js'
 
+const LOG_JOURNEY = 'AUTHENTICATION'
+
 const USER_KEY = 'user'
 const TOKENS_KEY = 'tokens'
 const META_KEY = 'meta'
@@ -86,10 +88,11 @@ async function refreshSession(request, tokens) {
     if (statusCode === statusCodes.ok && payload?.user) {
       request.yar.set(USER_KEY, payload.user)
     }
-  } catch (err) {
+  } catch {
+    // The refresh itself succeeded; the failed role lookup is logged and the roles already in the session stay.
     logWarn({
       logger: request.logger,
-      journey: 'AUTHENTICATION',
+      journey: LOG_JOURNEY,
       entity: 'ROLE-MAPPING',
       fn: 'refreshSession',
       message: 'REFRESH-FAILURE',
@@ -103,7 +106,7 @@ async function refreshSession(request, tokens) {
   }
   logInfo({
     logger: request.logger,
-    journey: 'AUTHENTICATION',
+    journey: LOG_JOURNEY,
     entity: 'ACCESS-TOKEN',
     fn: 'refreshSession',
     message: 'SUCCESS',
@@ -166,7 +169,7 @@ function refreshFailed(request, err, { tokens, forceRefresh }) {
   }
   logWarn({
     logger: request.logger,
-    journey: 'AUTHENTICATION',
+    journey: LOG_JOURNEY,
     entity: 'ACCESS-TOKEN',
     fn: 'refreshFailed',
     message: 'FAILURE',

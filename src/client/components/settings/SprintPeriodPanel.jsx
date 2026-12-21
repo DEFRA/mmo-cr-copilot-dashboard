@@ -38,6 +38,58 @@ const sameForm = (a, b) =>
 const daysText = (n) => `${n} ${Number(n) === 1 ? 'day' : 'days'}`
 const errorLink = (id, text) => text && { href: `#${id}`, text }
 
+/** Saves the sprint period and returns the confirmation text. */
+async function writePeriod(slug, form) {
+  const cadenceDays = Number(form.length)
+  const anchorDate = parseDate(form.start).toISOString()
+  await checkedWrite(
+    jsonWrite(
+      `/api/projects/${encodeURIComponent(slug)}/sprint-calendar`,
+      'PUT',
+      {
+        cadenceDays,
+        anchorDate
+      }
+    ),
+    { fallback: SAVE_FAILED, notFound: 'That project no longer exists' }
+  )
+  return `Sprint period saved. Sprints are ${daysText(cadenceDays)} long, counted from ${formatDate(anchorDate)}.`
+}
+
+function Notices({ notice, attempt, errors, ids }) {
+  const errorList = [
+    errorLink(ids.lengthId, errors.length),
+    errorLink(`${ids.startId}-day`, errors.start),
+    errors.form && { text: errors.form }
+  ].filter(Boolean)
+  return (
+    <>
+      {notice && (
+        <NotificationBanner key={notice.id} type="success" autoFocus>
+          {notice.text}
+        </NotificationBanner>
+      )}
+      {errorList.length > 0 && (
+        <ErrorSummary key={attempt} errors={errorList} />
+      )}
+    </>
+  )
+}
+
+/** Says the Jira board sets the sprints, and that the period below is only the fallback. */
+function BoardInset({ jira }) {
+  if (!jira?.boardId) {
+    return null
+  }
+  return (
+    <InsetText>
+      This project takes its sprints from its Jira board
+      {jira.boardLabel ? `, ${jira.boardLabel}` : ''}. The sprint period here is
+      used only when the board cannot be reached.
+    </InsetText>
+  )
+}
+
 /** Settings → JIRA: the project's sprint length and the date one sprint started. */
 export function SprintPeriodPanel({ project, onSaved, onDirtyChange }) {
   const baseId = useId()
@@ -81,23 +133,11 @@ export function SprintPeriodPanel({ project, onSaved, onDirtyChange }) {
     if (Object.keys(problems).length > 0) {
       return
     }
-    const cadenceDays = Number(form.length)
-    const anchorDate = parseDate(form.start).toISOString()
     setSaving(true)
     try {
-      await checkedWrite(
-        jsonWrite(
-          `/api/projects/${encodeURIComponent(project.slug)}/sprint-calendar`,
-          'PUT',
-          { cadenceDays, anchorDate }
-        ),
-        { fallback: SAVE_FAILED, notFound: 'That project no longer exists' }
-      )
+      const text = await writePeriod(project.slug, form)
       setEdit((e) => ({ ...e, saved: e.form }))
-      setNotice({
-        id: Date.now(),
-        text: `Sprint period saved. Sprints are ${daysText(cadenceDays)} long, counted from ${formatDate(anchorDate)}.`
-      })
+      setNotice({ id: Date.now(), text })
       onSaved?.()
     } catch (err) {
       setErrors({ form: toApiError(err, SAVE_FAILED).message })
@@ -106,22 +146,14 @@ export function SprintPeriodPanel({ project, onSaved, onDirtyChange }) {
     }
   }
 
-  const errorList = [
-    errorLink(lengthId, errors.length),
-    errorLink(`${startId}-day`, errors.start),
-    errors.form && { text: errors.form }
-  ].filter(Boolean)
-
   return (
     <>
-      {notice && (
-        <NotificationBanner key={notice.id} type="success" autoFocus>
-          {notice.text}
-        </NotificationBanner>
-      )}
-      {errorList.length > 0 && (
-        <ErrorSummary key={attempt} errors={errorList} />
-      )}
+      <Notices
+        notice={notice}
+        attempt={attempt}
+        errors={errors}
+        ids={{ lengthId, startId }}
+      />
       <Panel
         title="Sprint Period"
         family="speed"
@@ -142,13 +174,7 @@ export function SprintPeriodPanel({ project, onSaved, onDirtyChange }) {
           </strong>
           {'.'}
         </p>
-        {project?.jira?.boardId && (
-          <InsetText>
-            This project takes its sprints from its Jira board
-            {project.jira.boardLabel ? `, ${project.jira.boardLabel}` : ''}. The
-            sprint period here is used only when the board cannot be reached.
-          </InsetText>
-        )}
+        <BoardInset jira={project?.jira} />
         {hasJira(project) && (
           <SprintSourceSection
             project={project}

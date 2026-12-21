@@ -28,6 +28,8 @@ import {
   logWarn
 } from '#/server/common/helpers/logging/trace-log.js'
 
+const LOG_JOURNEY = 'AUTHENTICATION'
+
 const OIDC_SESSION_KEY = 'oidc'
 const SIGN_IN_FAILED = 'Sign-in failed'
 const NOT_VERIFIED = 'Sign-in could not be verified'
@@ -53,7 +55,7 @@ function logSignIn(request, outcome, details = {}) {
   const { reason } = details
   const entry = {
     logger: request.logger,
-    journey: 'AUTHENTICATION',
+    journey: LOG_JOURNEY,
     entity: 'SIGN-IN',
     fn: 'logSignIn',
     event: {
@@ -102,10 +104,11 @@ async function signInDevPersona(request, role) {
     if (statusCode === statusCodes.ok && payload?.user) {
       user = payload.user
     }
-  } catch (err) {
+  } catch {
+    // Dev sign-in still works without the backend: the persona's default user is kept and the failure is logged.
     logWarn({
       logger: request.logger,
-      journey: 'AUTHENTICATION',
+      journey: LOG_JOURNEY,
       entity: 'DEV-SIGN-IN',
       fn: 'signInDevPersona',
       message: 'BACKEND-UNREACHABLE'
@@ -128,7 +131,7 @@ function tokenExchangeFailure(request, err) {
   if (err instanceof EntraTokenError && err.kind === 'config') {
     logError({
       logger: request.logger,
-      journey: 'AUTHENTICATION',
+      journey: LOG_JOURNEY,
       entity: 'TOKEN-EXCHANGE',
       fn: 'tokenExchangeFailure',
       message: 'CLIENT-CREDENTIALS-REJECTED',
@@ -204,7 +207,7 @@ async function assertIdToken(request, tokens, settings, pending) {
   } catch (err) {
     logError({
       logger: request.logger,
-      journey: 'AUTHENTICATION',
+      journey: LOG_JOURNEY,
       entity: 'ID-TOKEN',
       fn: 'assertIdToken',
       message: 'FAILURE',
