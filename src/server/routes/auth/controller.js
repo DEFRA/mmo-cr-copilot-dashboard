@@ -29,6 +29,7 @@ import {
 } from '#/server/common/helpers/logging/trace-log.js'
 
 const LOG_JOURNEY = 'AUTHENTICATION'
+const LOG_REASON_TOKEN_EXCHANGE = 'token-exchange'
 
 const OIDC_SESSION_KEY = 'oidc'
 const SIGN_IN_FAILED = 'Sign-in failed'
@@ -124,7 +125,7 @@ function tokenExchangeFailure(request, err) {
   if (err instanceof EntraTokenError && err.kind === 'transient') {
     return signInFailure(
       request,
-      'token-exchange',
+      LOG_REASON_TOKEN_EXCHANGE,
       Boom.badGateway('Sign-in service is unavailable')
     )
   }
@@ -137,7 +138,7 @@ function tokenExchangeFailure(request, err) {
       message: 'CLIENT-CREDENTIALS-REJECTED',
       event: {
         category: 'authentication',
-        action: 'token-exchange',
+        action: LOG_REASON_TOKEN_EXCHANGE,
         outcome: 'failure',
         reason: err.oauthError
       }
@@ -145,7 +146,7 @@ function tokenExchangeFailure(request, err) {
   }
   return signInFailure(
     request,
-    'token-exchange',
+    LOG_REASON_TOKEN_EXCHANGE,
     Boom.unauthorized(SIGN_IN_FAILED)
   )
 }

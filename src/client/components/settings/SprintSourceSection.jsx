@@ -178,7 +178,7 @@ export function SprintSourceSection({ project, onSaved, onDirtyChange }) {
   const submit = (event) => {
     event.preventDefault()
     if (!saving && dirty) {
-      save(choice, () => setPicked(null))
+      void save(choice, () => setPicked(null))
     }
   }
 

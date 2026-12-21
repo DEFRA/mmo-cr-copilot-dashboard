@@ -11,6 +11,7 @@ import {
 import { logInfo, logWarn } from '#/server/common/helpers/logging/trace-log.js'
 
 const LOG_JOURNEY = 'AUTHENTICATION'
+const LOG_ACTION_REFRESH = 'token-refresh'
 
 const USER_KEY = 'user'
 const TOKENS_KEY = 'tokens'
@@ -98,7 +99,7 @@ async function refreshSession(request, tokens) {
       message: 'REFRESH-FAILURE',
       event: {
         category: 'authentication',
-        action: 'token-refresh',
+        action: LOG_ACTION_REFRESH,
         outcome: 'failure',
         reason: 'roles-unavailable'
       }
@@ -112,7 +113,7 @@ async function refreshSession(request, tokens) {
     message: 'SUCCESS',
     event: {
       category: 'authentication',
-      action: 'token-refresh',
+      action: LOG_ACTION_REFRESH,
       outcome: 'success'
     }
   })
@@ -175,7 +176,7 @@ function refreshFailed(request, err, { tokens, forceRefresh }) {
     message: 'FAILURE',
     event: {
       category: 'authentication',
-      action: 'token-refresh',
+      action: LOG_ACTION_REFRESH,
       outcome: 'failure',
       reason: `refresh-${err.kind}`
     }
