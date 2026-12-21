@@ -1,6 +1,7 @@
 import { Cluster, Redis } from 'ioredis'
 
 import { createLogger } from './logging/logger.js'
+import { logError, logInfo } from '#/server/common/helpers/logging/trace-log.js'
 
 /**
  * Setup Redis and provide a redis client
@@ -56,11 +57,26 @@ export function buildRedisClient(redisConfig) {
   }
 
   redisClient.on('connect', () => {
-    logger.info('Connected to Redis server')
+    logInfo({
+      logger,
+      journey: 'STARTUP',
+      entity: 'REDIS',
+      fn: 'buildRedisClient',
+      message: 'CONNECTED',
+      event: { category: 'database', action: 'connect', outcome: 'success' }
+    })
   })
 
   redisClient.on('error', (error) => {
-    logger.error(`Redis connection error ${error}`)
+    logError({
+      logger,
+      journey: 'STARTUP',
+      entity: 'REDIS',
+      fn: 'buildRedisClient',
+      message: 'CONNECTION-ERROR',
+      error,
+      event: { category: 'database', action: 'connect', outcome: 'failure' }
+    })
   })
 
   return redisClient

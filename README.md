@@ -54,6 +54,7 @@ This service is the only publicly reachable part of the system:
   - [Docker Compose](#docker-compose)
   - [Dependabot](#dependabot)
   - [SonarCloud](#sonarcloud)
+- [Logging](#logging)
 - [Licence](#licence)
   - [About the licence](#about-the-licence)
 
@@ -144,6 +145,10 @@ You need the `Dashboard.Admin` role. The FES repositories have an end-to-end mig
    `/api/ingest`.
 4. **Set the SonarCloud and Jira keys.** Give each repository its Sonar project key and the
    project its Jira project keys.
+   Then choose where sprints come from in _Settings → JIRA → Sprint Period_. A project with exactly
+   one Jira scrum board uses it automatically. Otherwise choose a board, or choose _Use a fixed
+   sprint period_ and set the sprint length and a start date. Between two Jira sprints the period
+   filter shows a "Between sprints" window (ADR 0008).
 5. **Map Entra groups to roles.** In _Role Mappings_ (Settings), add the group display names for
    the project's admins and users. Groups are matched on their exact, case-sensitive display name.
 6. **Check that payloads appear.** Open or update a pull request, then open the project overview;
@@ -215,7 +220,7 @@ disable setting `SESSION_CACHE_ENGINE=false` or changing the default value in `s
 
 We are using forward-proxy which is set up by default. Services are automatically configured with the proxy environment variables when deployed.
 
-Node.js 24 uses these variables to route outbound HTTP(S) requests through the proxy:
+Node.js 26 uses these variables to route outbound HTTP(S) requests through the proxy:
 
 NODE_USE_ENV_PROXY=1
 HTTPS_PROXY=...
@@ -348,6 +353,43 @@ the [.github/example.dependabot.yml](.github/example.dependabot.yml) to `.github
 ### SonarCloud
 
 Instructions for setting up SonarCloud can be found in [sonar-project.properties](./sonar-project.properties).
+
+## Logging
+
+Every server log line goes through `src/server/common/helpers/logging/trace-log.js` (`logInfo`, `logWarn`, `logDebug`,
+`logError`). Each line is written as `[JOURNEY][REFERENCE][ENTITY][JS_FUNCTION][MESSAGE][data]`, plus optional
+ECS `event.*` fields that CDP keeps searchable in OpenSearch:
+
+```js
+logWarn({
+  logger: request.logger,
+  journey: 'AUTHENTICATION',
+  entity: 'TOKEN',
+  fn: 'authenticate',
+  message: 'FAILURE',
+  event: {
+    category: 'authentication',
+    action: 'token-validation',
+    outcome: 'failure',
+    reason: 'expired'
+  }
+})
+```
+
+- Never log personal data or secrets: no Entra `oid`, `user` object, name, email, GitHub login, token, claim or
+  body. Trace a request by `trace.id`.
+- Keep tokens clear of CDP's masking keywords (`user`, `name`, `address`, `street`, `postcode`, `pass`, `card`, ...).
+  `log-structure.cdp.test.js` replays them through CDP's own pipeline and fails the build if CDP would mask one.
+- Errors go in `error`. They are masked by `safe-error.js` before they reach the ECS `error.*` fields.
+- App, request and audit logs share one stdout destination.
+
+To see what CDP would store in OpenSearch for your local logs:
+
+```bash
+LOG_FORMAT=ecs npm run dev | npx @defra/cdp-log-pipeline --explain
+```
+
+See [ADR 0007](docs/adr/0007-cdp-safe-structured-logging.md).
 
 ## Licence
 

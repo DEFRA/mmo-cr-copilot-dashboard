@@ -1,4 +1,4 @@
-import { formatSprintRange } from '../../lib/sprints.js'
+import { describeSprint } from '../../lib/sprints.js'
 import { Button } from '../govuk/Button.jsx'
 import { ErrorMessage } from '../govuk/ErrorMessage.jsx'
 import { cx, joinIds } from '../govuk/utils.js'
@@ -40,9 +40,7 @@ export function SprintOptions({
               onClick={() => onChoose(sprint)}
             >
               <span>{SPRINT_NAMES[index]}</span>
-              <span className="app-option__sub">
-                {formatSprintRange(sprint.start, sprint.end)}
-              </span>
+              <span className="app-option__sub">{describeSprint(sprint)}</span>
             </button>
           </li>
         ))}

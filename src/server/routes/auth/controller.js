@@ -22,6 +22,11 @@ import {
   saveSignIn
 } from '#/server/common/helpers/session-tokens.js'
 import { PUBLIC_ROUTE } from '#/server/plugins/auth.js'
+import {
+  logError,
+  logInfo,
+  logWarn
+} from '#/server/common/helpers/logging/trace-log.js'
 
 const OIDC_SESSION_KEY = 'oidc'
 const SIGN_IN_FAILED = 'Sign-in failed'
@@ -45,20 +50,23 @@ export function safeReturnTo(value) {
 }
 
 function logSignIn(request, outcome, details = {}) {
-  const { reason, userId } = details
+  const { reason } = details
   const entry = {
+    logger: request.logger,
+    journey: 'AUTHENTICATION',
+    entity: 'SIGN-IN',
+    fn: 'logSignIn',
     event: {
       category: 'authentication',
       action: 'sign-in',
       outcome,
       ...(reason && { reason })
-    },
-    ...(userId && { user: { id: userId } })
+    }
   }
   if (outcome === 'success') {
-    request.logger?.info(entry, 'User signed in')
+    logInfo({ ...entry, message: 'SUCCESS' })
   } else {
-    request.logger?.warn(entry, 'Sign-in failed')
+    logWarn({ ...entry, message: 'FAILURE' })
   }
 }
 
@@ -95,7 +103,13 @@ async function signInDevPersona(request, role) {
       user = payload.user
     }
   } catch (err) {
-    request.logger?.warn({ err }, 'Dev sign-in could not reach the backend')
+    logWarn({
+      logger: request.logger,
+      journey: 'AUTHENTICATION',
+      entity: 'DEV-SIGN-IN',
+      fn: 'signInDevPersona',
+      message: 'BACKEND-UNREACHABLE'
+    })
   }
   saveSignIn(request, {
     user,
@@ -112,10 +126,19 @@ function tokenExchangeFailure(request, err) {
     )
   }
   if (err instanceof EntraTokenError && err.kind === 'config') {
-    request.logger?.error(
-      { event: { category: 'authentication', reason: err.oauthError } },
-      'Entra rejected the dashboard client credentials'
-    )
+    logError({
+      logger: request.logger,
+      journey: 'AUTHENTICATION',
+      entity: 'TOKEN-EXCHANGE',
+      fn: 'tokenExchangeFailure',
+      message: 'CLIENT-CREDENTIALS-REJECTED',
+      event: {
+        category: 'authentication',
+        action: 'token-exchange',
+        outcome: 'failure',
+        reason: err.oauthError
+      }
+    })
   }
   return signInFailure(
     request,
@@ -179,7 +202,14 @@ async function assertIdToken(request, tokens, settings, pending) {
   try {
     claims = await verifyIdToken(tokens.idToken, settings)
   } catch (err) {
-    request.logger?.error({ err }, 'ID token verification failed')
+    logError({
+      logger: request.logger,
+      journey: 'AUTHENTICATION',
+      entity: 'ID-TOKEN',
+      fn: 'assertIdToken',
+      message: 'FAILURE',
+      error: err
+    })
     throw signInFailure(request, 'id-token', Boom.unauthorized(SIGN_IN_FAILED))
   }
   if (claims.nonce !== pending.nonce) {
@@ -295,7 +325,7 @@ export const authRoutes = [
           expiresAt: tokens.expiresAt
         }
       })
-      logSignIn(request, 'success', { userId: user.oid })
+      logSignIn(request, 'success')
       return h.redirect(safeReturnTo(pending.returnTo))
     }
   },

@@ -87,8 +87,12 @@ If a change needs a new directive value, justify it in a comment naming the libr
 
 ## Logging
 
-Use `request.logger` / `server.logger`. Log errors as `logger.error({ err }, 'message')`. Never
-`console.*`, and never log a token or a payload body.
+Log through `#/server/common/helpers/logging/trace-log.js` (`logInfo`, `logWarn`, `logDebug`,
+`logError`) with `request.logger` / `server.logger`, in the CDP-safe
+`[JOURNEY][REFERENCE][ENTITY][JS_FUNCTION][MESSAGE][data]` format
+([ADR 0007](../../docs/adr/0007-cdp-safe-structured-logging.md)). Pass errors as `error`, put structured detail in the
+ECS `event` fields, and keep literal tokens clear of CDP masking keywords (`user`, `name`, `address`, ...). Never
+`console.*`, and never log a token, a payload body or personal data (including the Entra `oid`).
 
 ## Health check
 

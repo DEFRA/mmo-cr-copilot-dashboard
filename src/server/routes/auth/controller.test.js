@@ -172,6 +172,39 @@ describe('#auth routes with Entra configured', () => {
     })
   })
 
+  test('Should log a successful sign-in without the user id or any token', async () => {
+    const login = await startLogin()
+    mockEntra(await idToken({ nonce: login.nonce }))
+    const logger = {
+      info: vi.fn(),
+      warn: vi.fn(),
+      error: vi.fn(),
+      debug: vi.fn()
+    }
+    server.ext('onRequest', (request, h) => {
+      request.logger = logger
+      return h.continue
+    })
+
+    await callback(login)
+
+    expect(logger.info).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: expect.objectContaining({
+          action: 'sign-in',
+          outcome: 'success'
+        })
+      }),
+      expect.stringContaining('[AUTHENTICATION][SIGN-IN][logSignIn][SUCCESS]')
+    )
+    const logged = JSON.stringify(
+      Object.values(logger).flatMap((fn) => fn.mock.calls)
+    )
+    expect(logged).not.toContain('user-oid')
+    expect(logged).not.toContain('access-1')
+    expect(logger.info.mock.calls.every(([fields]) => !fields.user)).toBe(true)
+  })
+
   test('Should authorize against the backend with the access token and keep tokens out of /api/me', async () => {
     const login = await startLogin()
     mockEntra(await idToken({ nonce: login.nonce }))

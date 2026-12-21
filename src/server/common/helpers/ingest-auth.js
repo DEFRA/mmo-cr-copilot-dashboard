@@ -3,6 +3,7 @@ import Boom from '@hapi/boom'
 import { config } from '#/config/config.js'
 import { IngestTokenError, verifyGithubToken } from './github-oidc.js'
 import { isTokenValid } from './verify-token.js'
+import { logWarn } from '#/server/common/helpers/logging/trace-log.js'
 
 const BEARER_PREFIX = 'bearer '
 const bearerToken = (authorization) =>
@@ -12,17 +13,19 @@ export const INGEST_TOKEN_HEADER = 'x-ingest-token'
 export const INGEST_JTI_SEGMENT = 'ingest-jti'
 
 function reject(request, reason) {
-  request.logger.warn(
-    {
-      event: {
-        category: 'authentication',
-        action: 'ingest',
-        outcome: 'failure',
-        reason
-      }
-    },
-    'Rejected ingest request'
-  )
+  logWarn({
+    logger: request.logger,
+    journey: 'INGEST',
+    entity: 'AUTHENTICATION',
+    fn: 'reject',
+    message: 'REJECTED',
+    event: {
+      category: 'authentication',
+      action: 'ingest',
+      outcome: 'failure',
+      reason
+    }
+  })
   return Boom.unauthorized('Invalid ingest credentials')
 }
 
@@ -42,15 +45,35 @@ async function claimTokenId(request, claims) {
 function checkSharedToken(request, h) {
   const expected = config.get('ingest.token')
   if (!expected) {
-    request.logger.warn(
-      'INGEST_TOKEN is not set — accepting ingest requests without authentication'
-    )
+    logWarn({
+      logger: request.logger,
+      journey: 'INGEST',
+      entity: 'AUTHENTICATION',
+      fn: 'checkSharedToken',
+      message: 'UNAUTHENTICATED-ACCEPTED',
+      event: {
+        category: 'authentication',
+        action: 'ingest',
+        outcome: 'unknown',
+        reason: 'token-not-configured'
+      }
+    })
     return h.continue
   }
   if (!isTokenValid(request.headers[INGEST_TOKEN_HEADER], expected)) {
-    request.logger.warn(
-      'Rejected ingest request with a missing or invalid token'
-    )
+    logWarn({
+      logger: request.logger,
+      journey: 'INGEST',
+      entity: 'AUTHENTICATION',
+      fn: 'checkSharedToken',
+      message: 'REJECTED',
+      event: {
+        category: 'authentication',
+        action: 'ingest',
+        outcome: 'failure',
+        reason: 'shared-token-invalid'
+      }
+    })
     throw Boom.unauthorized('Invalid ingest token')
   }
   return h.continue

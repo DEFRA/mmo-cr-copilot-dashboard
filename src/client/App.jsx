@@ -96,7 +96,14 @@ function AppHero({
   status,
   lastMessageAt
 }) {
-  const { mode, activeWindow, goLive, applyRange, serverSprints } = period
+  const {
+    mode,
+    activeWindow,
+    goLive,
+    applyRange,
+    serverSprints,
+    sprintCalendar
+  } = period
   return (
     <Hero
       serviceName={SERVICE_NAME}
@@ -117,6 +124,7 @@ function AppHero({
           onGoLive={goLive}
           onApplyRange={applyRange}
           sprintWindows={serverSprints}
+          calendar={sprintCalendar}
         />
       }
       notices={
@@ -166,7 +174,7 @@ export default function App() {
   )
   const { nav, navigate, setUnsaved, pendingScroll } =
     useHashNavigation(activeSlug)
-  const period = useTimeWindow(activeSlug, activeProject?.sprintCalendar)
+  const period = useTimeWindow(activeSlug, activeProject)
   const feed = useFeedPayloads(payloads, period.activeWindow)
   const jiraConnected = hasJira(activeProject)
   const isNative = activeProject?.type === 'ai-native'

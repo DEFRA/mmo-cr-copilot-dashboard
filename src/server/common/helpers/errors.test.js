@@ -112,10 +112,16 @@ describe('#catchAll', () => {
     expect(mockToolkitCode).toHaveBeenCalledWith(status)
   })
 
-  test('Should log the stack for a server error', () => {
+  test('Should log a server error with the HTTP journey and its status', () => {
+    mockErrorLogger.mockClear()
+
     catchAll(mockRequest(statusCodes.internalServerError), mockToolkit)
 
-    expect(mockErrorLogger).toHaveBeenCalledWith(mockStack)
+    expect(mockErrorLogger).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.stringContaining('[HTTP][RESPONSE][catchAll][FAILURE]')
+    )
+    expect(mockErrorLogger.mock.lastCall[1]).toContain('"statusCode":500')
     expect(mockToolkitCode).toHaveBeenCalledWith(
       statusCodes.internalServerError
     )

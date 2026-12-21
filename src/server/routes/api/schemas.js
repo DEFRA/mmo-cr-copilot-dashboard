@@ -184,8 +184,7 @@ const jiraProjectKeys = Joi.array()
 // Mirrors the backend's project schemas: only these keys are forwarded.
 const projectJiraPayload = Joi.object({
   projectKeys: jiraProjectKeys,
-  storyPointsField: Joi.string(),
-  boardId: Joi.number().integer().positive()
+  storyPointsField: Joi.string()
 }).options({ stripUnknown: true })
 
 const sprintCalendarPayload = Joi.object({
@@ -197,6 +196,11 @@ export const sprintCalendarWrite = sprintCalendarPayload.fork(
   ['cadenceDays', 'anchorDate'],
   (field) => field.required()
 )
+
+// Board changes go only through this payload, never through project create or update.
+export const jiraBoardPayload = Joi.object({
+  boardId: Joi.number().integer().positive().allow(null).required()
+}).options({ stripUnknown: true })
 
 const projectName = Joi.string().min(1).max(LIMITS.projectName)
 const projectType = Joi.string().valid('ai-adopted', 'ai-native')

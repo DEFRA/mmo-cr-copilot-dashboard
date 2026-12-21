@@ -5,6 +5,19 @@ import createFetchMock from 'vitest-fetch-mock'
 
 const fetchMock = createFetchMock(vi)
 
+// Node 25+ has its own experimental Web Storage globals, which are undefined without --localstorage-file. Vitest does
+// not replace globals that already exist, so they shadow jsdom's storage; point them back at jsdom's.
+for (const name of ['localStorage', 'sessionStorage']) {
+  const storage = globalThis.jsdom?.window?.[name]
+  if (globalThis[name] === undefined && storage) {
+    Object.defineProperty(globalThis, name, {
+      value: storage,
+      configurable: true,
+      writable: true
+    })
+  }
+}
+
 /**
  * ECharts renders to a canvas, which jsdom does not implement. The renderer is
  * replaced with a stub that records the option each chart produces, so tests

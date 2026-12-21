@@ -8,6 +8,7 @@ import {
   entraSettings,
   refreshTokens
 } from '#/server/common/helpers/entra-client.js'
+import { logInfo, logWarn } from '#/server/common/helpers/logging/trace-log.js'
 
 const USER_KEY = 'user'
 const TOKENS_KEY = 'tokens'
@@ -86,12 +87,32 @@ async function refreshSession(request, tokens) {
       request.yar.set(USER_KEY, payload.user)
     }
   } catch (err) {
-    request.logger?.warn({ err }, 'Could not refresh roles after token refresh')
+    logWarn({
+      logger: request.logger,
+      journey: 'AUTHENTICATION',
+      entity: 'ROLE-MAPPING',
+      fn: 'refreshSession',
+      message: 'REFRESH-FAILURE',
+      event: {
+        category: 'authentication',
+        action: 'token-refresh',
+        outcome: 'failure',
+        reason: 'roles-unavailable'
+      }
+    })
   }
-  request.logger?.info(
-    { event: { category: 'authentication', action: 'token-refresh' } },
-    'Access token refreshed'
-  )
+  logInfo({
+    logger: request.logger,
+    journey: 'AUTHENTICATION',
+    entity: 'ACCESS-TOKEN',
+    fn: 'refreshSession',
+    message: 'SUCCESS',
+    event: {
+      category: 'authentication',
+      action: 'token-refresh',
+      outcome: 'success'
+    }
+  })
   return refreshed
 }
 
@@ -143,17 +164,19 @@ function refreshFailed(request, err, { tokens, forceRefresh }) {
   if (!(err instanceof EntraTokenError)) {
     throw err
   }
-  request.logger?.warn(
-    {
-      event: {
-        category: 'authentication',
-        action: 'token-refresh',
-        outcome: 'failure',
-        reason: `refresh-${err.kind}`
-      }
-    },
-    'Token refresh failed'
-  )
+  logWarn({
+    logger: request.logger,
+    journey: 'AUTHENTICATION',
+    entity: 'ACCESS-TOKEN',
+    fn: 'refreshFailed',
+    message: 'FAILURE',
+    event: {
+      category: 'authentication',
+      action: 'token-refresh',
+      outcome: 'failure',
+      reason: `refresh-${err.kind}`
+    }
+  })
   if (err.kind === 'reauth') {
     clearSession(request)
     throw Boom.unauthorized('Session expired')

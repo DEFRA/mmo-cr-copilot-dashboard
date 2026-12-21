@@ -38,7 +38,11 @@ describe('#getCacheEngine', () => {
     })
 
     test('Should log expected Redis message', () => {
-      expect(mockLoggerInfo).toHaveBeenCalledWith('Using Redis session cache')
+      expect(mockLoggerInfo).toHaveBeenCalledWith(
+        expect.stringContaining(
+          '[STARTUP][SESSION-CACHE][getCacheEngine][REDIS]'
+        )
+      )
     })
   })
 
@@ -53,7 +57,7 @@ describe('#getCacheEngine', () => {
 
     test('Should log expected CatBox memory message', () => {
       expect(mockLoggerInfo).toHaveBeenCalledWith(
-        'Using Catbox Memory session cache'
+        expect.stringContaining('[SESSION-CACHE][getCacheEngine][MEMORY]')
       )
     })
   })
@@ -66,7 +70,9 @@ describe('#getCacheEngine', () => {
 
     test('Should log Production warning message', () => {
       expect(mockLoggerError).toHaveBeenCalledWith(
-        'Catbox Memory is for local development only, it should not be used in production!'
+        expect.stringContaining(
+          '[SESSION-CACHE][getCacheEngine][MEMORY-IN-PRODUCTION]'
+        )
       )
     })
 
@@ -76,7 +82,7 @@ describe('#getCacheEngine', () => {
 
     test('Should log expected message', () => {
       expect(mockLoggerInfo).toHaveBeenCalledWith(
-        'Using Catbox Memory session cache'
+        expect.stringContaining('[SESSION-CACHE][getCacheEngine][MEMORY]')
       )
     })
   })

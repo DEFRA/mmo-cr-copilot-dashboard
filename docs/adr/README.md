@@ -35,3 +35,5 @@ must be raised as a formal exception with DEFRA Delivery Architecture
 | [0004](0004-vscode-attribution-capture.md)                               | VS Code AI attribution capture                                | Proposed                            |
 | [0005](0005-survival-ingest-route.md)                                    | AI code survival ingest route                                 | Accepted                            |
 | [0006](0006-bearer-only-backend-calls-token-refresh-db-role-mappings.md) | Bearer-only backend calls, token refresh and DB role mappings | Accepted                            |
+| [0007](0007-cdp-safe-structured-logging.md)                              | CDP-safe structured traceable logging                         | Accepted                            |
+| [0008](0008-sprints-from-jira-boards.md)                                 | Sprints from Jira boards                                      | Accepted                            |

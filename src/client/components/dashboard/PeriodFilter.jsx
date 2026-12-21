@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 
 import {
+  describeSprint,
   formatSprintRange,
   formatWindow,
   parseDateTime,
@@ -48,18 +49,17 @@ function rangeFailure(from, to) {
 
 function periodLabel({ isLive, selected, selectedIndex, start, end }) {
   if (selected) {
-    const range = formatSprintRange(selected.start, selected.end)
-    return `${SPRINT_NAMES[selectedIndex]}, ${range}`
+    return `${SPRINT_NAMES[selectedIndex]}, ${describeSprint(selected)}`
   }
   return isLive ? null : formatWindow(start, end)
 }
 
 /** The live sprint, the previous ones, and which of them `start`/`end` match. */
-function periodSelection({ mode, start, end, sprintWindows, today }) {
+function periodSelection({ mode, start, end, sprintWindows, today, calendar }) {
   const windows =
     sprintWindows?.length > 0
       ? sprintWindows
-      : recentSprints(SHOWN_SPRINTS + 1, today)
+      : recentSprints(SHOWN_SPRINTS + 1, today, calendar)
   const sprints = windows.slice(1, SHOWN_SPRINTS + 1)
   const isLive = mode !== 'custom'
   const selectedIndex = isLive
@@ -69,11 +69,21 @@ function periodSelection({ mode, start, end, sprintWindows, today }) {
       )
   const selected = sprints[selectedIndex] ?? null
   const label = periodLabel({ isLive, selected, selectedIndex, start, end })
-  const live = windows[0] ?? sprintForDate(today)
+  const live = windows[0] ?? sprintForDate(today, calendar)
+  const isGap = live.state === 'gap'
   const status = label
     ? `Showing ${label}, a historical snapshot, not live`
-    : `Showing the live sprint, ${formatSprintRange(live.start, live.end)}`
-  return { live, sprints, isLive, selectedIndex, selected, label, status }
+    : `Showing ${isGap ? 'the gap' : 'the live sprint'}, ${describeSprint(live)}`
+  return {
+    live,
+    isGap,
+    sprints,
+    isLive,
+    selectedIndex,
+    selected,
+    label,
+    status
+  }
 }
 
 /**
@@ -81,7 +91,7 @@ function periodSelection({ mode, start, end, sprintWindows, today }) {
  * sprints popover (last 3 sprints) and a Custom period panel with quick ranges.
  * Controlled by `mode`, `start` and `end`; reports through the callbacks.
  * `sprintWindows` (newest first, from the project's server calendar) replaces
- * the local fixed cadence when supplied.
+ * the local fixed cadence when supplied; `calendar` drives that cadence.
  */
 export function PeriodFilter({
   mode,
@@ -90,7 +100,8 @@ export function PeriodFilter({
   onGoLive,
   onApplyRange,
   now,
-  sprintWindows
+  sprintWindows,
+  calendar
 }) {
   const ids = {
     popover: useId(),
@@ -118,8 +129,16 @@ export function PeriodFilter({
 
   const current = () => now ?? new Date()
   const today = current()
-  const { live, sprints, isLive, selectedIndex, selected, label, status } =
-    periodSelection({ mode, start, end, sprintWindows, today })
+  const {
+    live,
+    isGap,
+    sprints,
+    isLive,
+    selectedIndex,
+    selected,
+    label,
+    status
+  } = periodSelection({ mode, start, end, sprintWindows, today, calendar })
 
   useEffect(() => {
     const target = pendingFocus.current
@@ -257,9 +276,11 @@ export function PeriodFilter({
           onClick={goLive}
         >
           <span className="app-pulse" aria-hidden="true" />
-          Live sprint{' '}
+          {isGap ? 'Between sprints' : 'Live sprint'}{' '}
           <span className="app-chip__sub">
-            {formatSprintRange(live.start, live.end)}
+            {isGap
+              ? formatSprintRange(live.start, live.end)
+              : describeSprint(live)}
           </span>
         </button>
         <div className="app-period__menu">

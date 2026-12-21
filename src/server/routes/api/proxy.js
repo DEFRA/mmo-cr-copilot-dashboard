@@ -8,6 +8,7 @@ import {
   clearSession,
   getAccessToken
 } from '#/server/common/helpers/session-tokens.js'
+import { logInfo, logWarn } from '#/server/common/helpers/logging/trace-log.js'
 
 const CSRF_FAILED = 'CSRF validation failed'
 const BACKEND_FAILURE = 'The analytics backend could not complete the request'
@@ -37,13 +38,19 @@ export function verifyCsrf(request) {
 }
 
 function logAccessDenied(request, resource) {
-  request.logger?.warn(
-    {
-      event: { category: 'iam', action: 'access-denied', reason: resource },
-      user: { id: request.user?.oid }
-    },
-    'Access denied'
-  )
+  logWarn({
+    logger: request.logger,
+    journey: 'AUTHORISATION',
+    entity: 'ACCESS',
+    fn: 'logAccessDenied',
+    message: 'DENIED',
+    event: {
+      category: 'iam',
+      action: 'access-denied',
+      outcome: 'failure',
+      reason: resource
+    }
+  })
 }
 
 export function assertAdmin(request) {
@@ -59,16 +66,18 @@ async function sendWithRefresh(request, send) {
   if (res.statusCode !== statusCodes.unauthorized) {
     return res
   }
-  request.logger?.info(
-    {
-      event: {
-        category: 'authentication',
-        action: 'token-refresh',
-        reason: 'backend-401'
-      }
-    },
-    'Retrying after refresh'
-  )
+  logInfo({
+    logger: request.logger,
+    journey: 'API-PROXY',
+    entity: 'ACCESS-TOKEN',
+    fn: 'sendWithRefresh',
+    message: 'RETRY',
+    event: {
+      category: 'authentication',
+      action: 'token-refresh',
+      reason: 'backend-401'
+    }
+  })
   const retried = await send(
     await getAccessToken(request, { forceRefresh: true })
   )
@@ -96,10 +105,14 @@ export async function forward(
   )
   // A 4xx body is the user-facing Boom message; a 5xx body may hold internals.
   if (res.statusCode >= statusCodes.internalServerError) {
-    request.logger?.warn(
-      { http: { response: { status_code: res.statusCode } } },
-      `Backend request failed: ${method} ${path}`
-    )
+    logWarn({
+      logger: request.logger,
+      journey: 'API-PROXY',
+      entity: 'BACKEND-RESPONSE',
+      fn: 'forward',
+      message: 'FAILURE',
+      data: { method, statusCode: res.statusCode }
+    })
     return h
       .response({
         statusCode: res.statusCode,

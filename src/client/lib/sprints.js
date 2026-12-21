@@ -1,45 +1,56 @@
 /**
- * Sprint helpers. The team runs fixed two-week sprints; "Live" on the
- * dashboard means "the sprint that contains now". All sprint boundaries are
- * derived from a single known anchor so the breakdown stays consistent.
- *
- * Reference sprint: 8 Jul 2026 → 21 Jul 2026 (inclusive), i.e. [8 Jul, 22 Jul).
+ * Sprint helpers. "Live" on the dashboard means "the sprint that contains
+ * now". Sprints come from the server (a Jira board or the project's fixed
+ * period); these helpers count a fixed cadence from a project's sprint
+ * calendar, for use while the server list loads or when it fails.
  */
 
 import { parseDate } from './onboarding.js'
 
-const SPRINT_LENGTH_DAYS = 14
 const DAY_MS = 24 * 60 * 60 * 1000
-const SPRINT_LENGTH_MS = SPRINT_LENGTH_DAYS * DAY_MS
 
-/** Known sprint start (local midnight, no zone suffix). */
-const SPRINT_ANCHOR = new Date('2026-07-08T00:00:00')
+// Matches the backend default for a project that has never set its sprint period.
+export const DEFAULT_SPRINT_CALENDAR = {
+  cadenceDays: 14,
+  anchorDate: '2026-07-08T00:00:00.000Z'
+}
+
+const SPRINT_LENGTH_DAYS = DEFAULT_SPRINT_CALENDAR.cadenceDays
 
 function toTime(d) {
   return d instanceof Date ? d.getTime() : new Date(d).getTime()
 }
 
+const calendarOf = (calendar) => ({ ...DEFAULT_SPRINT_CALENDAR, ...calendar })
+
 /** The sprint window that contains `date`. `end` is exclusive. */
-export function sprintForDate(date = new Date()) {
-  const diff = toTime(date) - SPRINT_ANCHOR.getTime()
-  const index = Math.floor(diff / SPRINT_LENGTH_MS)
-  const start = new Date(SPRINT_ANCHOR.getTime() + index * SPRINT_LENGTH_MS)
-  const end = new Date(start.getTime() + SPRINT_LENGTH_MS)
+export function sprintForDate(date = new Date(), calendar = undefined) {
+  const { cadenceDays, anchorDate } = calendarOf(calendar)
+  const lengthMs = cadenceDays * DAY_MS
+  const anchor = toTime(anchorDate)
+  const index = Math.floor((toTime(date) - anchor) / lengthMs)
+  const start = new Date(anchor + index * lengthMs)
+  const end = new Date(start.getTime() + lengthMs)
   return { index, start, end }
 }
 
 /** The sprint containing the current moment. */
-export function currentSprint() {
-  return sprintForDate(new Date())
+export function currentSprint(calendar = undefined) {
+  return sprintForDate(new Date(), calendar)
 }
 
 /** `count` sprints ending with the current one, newest first. */
-export function recentSprints(count = 4, from = new Date()) {
-  const cur = sprintForDate(from)
+export function recentSprints(
+  count = 4,
+  from = new Date(),
+  calendar = undefined
+) {
+  const lengthMs = calendarOf(calendar).cadenceDays * DAY_MS
+  const cur = sprintForDate(from, calendar)
   const out = []
   for (let i = 0; i < count; i += 1) {
-    const start = new Date(cur.start.getTime() - i * SPRINT_LENGTH_MS)
-    const end = new Date(start.getTime() + SPRINT_LENGTH_MS)
+    const start = new Date(cur.start.getTime() - i * lengthMs)
+    const end = new Date(start.getTime() + lengthMs)
     out.push({ index: cur.index - i, start, end })
   }
   return out
@@ -74,6 +85,12 @@ export function formatSprintRange(start, end) {
     return `${s.getDate()}–${lastDay.getDate()} ${MONTHS[lastDay.getMonth()]}`
   }
   return `${s.getDate()} ${MONTHS[s.getMonth()]}–${lastDay.getDate()} ${MONTHS[lastDay.getMonth()]}${yearSuffix}`
+}
+
+/** A sprint's range, led by its name (a Jira sprint, "Between sprints") when it has one. */
+export function describeSprint(sprint) {
+  const range = formatSprintRange(sprint.start, sprint.end)
+  return sprint.label ? `${sprint.label}, ${range}` : range
 }
 
 /** Human label for an arbitrary window including time-of-day. */
@@ -127,12 +144,6 @@ export function parseDateTime(date, time) {
 }
 
 export { SPRINT_LENGTH_DAYS }
-
-// Matches the backend default for a project that has never set its sprint period.
-export const DEFAULT_SPRINT_CALENDAR = {
-  cadenceDays: 14,
-  anchorDate: '2026-07-08T00:00:00.000Z'
-}
 
 export const MAX_SPRINT_LENGTH_DAYS = 30
 

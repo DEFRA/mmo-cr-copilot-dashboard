@@ -1,0 +1,24 @@
+{
+  "schema": "ai-attribution-file/2",
+  "path": "src/server/routes/auth/controller.js",
+  "added": 42,
+  "counts": {
+    "aiCompletion": 0,
+    "aiChat": 0,
+    "aiAgent": 4,
+    "aiModified": 0,
+    "pasted": 0,
+    "typed": 0,
+    "untracked": 38
+  },
+  "ranges": {
+    "ai-agent": "64,112,140-141",
+    "untracked": "25-29,53,55-58,67,69,106-111,129-139,205-212,328"
+  },
+  "ai": [
+    [64, "a", "9845a6a3", 0],
+    [112, "a", "ee44a98c", 0],
+    [140, "a", "9845a6a3", 0],
+    [141, "a", "ee44a98c", 0]
+  ]
+}

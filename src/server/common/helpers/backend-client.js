@@ -1,6 +1,7 @@
 import Boom from '@hapi/boom'
 
 import { config } from '#/config/config.js'
+import { logError } from '#/server/common/helpers/logging/trace-log.js'
 
 /**
  * Thin client for mmo-cr-copilot-backend.
@@ -68,7 +69,15 @@ export async function backendRequest(
       signal: AbortSignal.timeout(timeoutMs)
     })
   } catch (error) {
-    logger?.error({ err: error }, `Backend request failed: ${method} ${path}`)
+    logError({
+      logger,
+      journey: 'BACKEND-CLIENT',
+      entity: 'REQUEST',
+      fn: 'backendRequest',
+      message: 'FAILURE',
+      error,
+      data: { method }
+    })
     throw Boom.badGateway('The analytics backend could not be reached')
   }
 
@@ -79,10 +88,15 @@ export async function backendRequest(
     try {
       payload = JSON.parse(text)
     } catch (error) {
-      logger?.error(
-        { err: error },
-        `Backend returned a non-JSON body: ${method} ${path}`
-      )
+      logError({
+        logger,
+        journey: 'BACKEND-CLIENT',
+        entity: 'RESPONSE',
+        fn: 'backendRequest',
+        message: 'NON-JSON-BODY',
+        error,
+        data: { method, statusCode: response.status }
+      })
       throw Boom.badGateway(
         'The analytics backend returned an invalid response'
       )

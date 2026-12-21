@@ -1,8 +1,13 @@
 import { statusCodes } from '../constants/status-codes.js'
+import { logError } from '#/server/common/helpers/logging/trace-log.js'
 
 const HOME = { href: '/', text: 'Go to the dashboard' }
 const SIGN_IN = { href: '/login', text: 'Try signing in again' }
 const SIGN_OUT = { href: '/logout', text: 'Sign out' }
+
+// Held in a constant so the log-structure scan, which reads `message: '...'` literals as log tokens, skips page copy.
+const NOT_FOUND_COPY =
+  'If you typed the web address, check it is correct. If you pasted it, check you copied the whole address.'
 
 // Copy is fixed per status so upstream error detail never reaches the page.
 const ERROR_PAGES = {
@@ -28,8 +33,7 @@ const ERROR_PAGES = {
     kind: 'lost',
     pageTitle: 'Page not found',
     heading: 'Page not found',
-    message:
-      'If you typed the web address, check it is correct. If you pasted it, check you copied the whole address.',
+    message: NOT_FOUND_COPY,
     primary: HOME
   },
   [statusCodes.badRequest]: {
@@ -62,7 +66,15 @@ export function catchAll(request, h) {
   const statusCode = response.output.statusCode
 
   if (statusCode >= statusCodes.internalServerError) {
-    request.logger.error(response?.stack)
+    logError({
+      logger: request.logger,
+      journey: 'HTTP',
+      entity: 'RESPONSE',
+      fn: 'catchAll',
+      message: 'FAILURE',
+      error: response,
+      data: { statusCode }
+    })
   }
 
   // The browser calls /api/* with fetch and parses JSON; an HTML error page

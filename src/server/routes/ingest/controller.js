@@ -9,6 +9,7 @@ import {
   requireSurvivalToken,
   INGEST_TOKEN_HEADER
 } from '#/server/common/helpers/ingest-auth.js'
+import { logError, logWarn } from '#/server/common/helpers/logging/trace-log.js'
 
 const MAX_REPOSITORY_LENGTH = 200
 const ingestFailure = (reason) => ({
@@ -19,10 +20,14 @@ const ingestFailure = (reason) => ({
 async function assertRepositoryAllowed(request, claims) {
   const repository = request.payload?.repository
   if (repository !== claims.repository) {
-    request.logger.warn(
-      ingestFailure('repository'),
-      'Ingest payload repository does not match the token'
-    )
+    logWarn({
+      logger: request.logger,
+      journey: 'INGEST',
+      entity: 'REPOSITORY',
+      fn: 'assertRepositoryAllowed',
+      message: 'MISMATCH',
+      event: ingestFailure('repository').event
+    })
     throw Boom.forbidden('Payload repository does not match the caller')
   }
 
@@ -32,17 +37,25 @@ async function assertRepositoryAllowed(request, claims) {
     logger: request.logger
   })
   if (statusCode === statusCodes.unauthorized) {
-    request.logger.error(
-      ingestFailure('backend-401'),
-      'Backend rejected the ingest token during the repository lookup'
-    )
+    logError({
+      logger: request.logger,
+      journey: 'INGEST',
+      entity: 'REPOSITORY',
+      fn: 'assertRepositoryAllowed',
+      message: 'BACKEND-REJECTED-TOKEN',
+      event: ingestFailure('backend-401').event
+    })
   }
   const mapped = statusCode === statusCodes.ok && payload?.mapped === true
   if (!mapped) {
-    request.logger.warn(
-      ingestFailure('unmapped'),
-      'Ingest payload repository is not mapped to a project'
-    )
+    logWarn({
+      logger: request.logger,
+      journey: 'INGEST',
+      entity: 'REPOSITORY',
+      fn: 'assertRepositoryAllowed',
+      message: 'UNMAPPED',
+      event: ingestFailure('unmapped').event
+    })
     throw Boom.forbidden('Repository is not mapped to a project')
   }
 }
@@ -57,7 +70,15 @@ async function forwardToBackend(request, h, path, what) {
     logger: request.logger
   })
   if (statusCode >= statusCodes.badRequest) {
-    request.logger.warn(`Backend rejected ${what} with status ${statusCode}`)
+    logWarn({
+      logger: request.logger,
+      journey: 'INGEST',
+      entity: 'BACKEND-RESPONSE',
+      fn: 'forwardToBackend',
+      message: 'REJECTED',
+      reference: what,
+      data: { statusCode }
+    })
   }
   return h.response(payload).code(statusCode)
 }

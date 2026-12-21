@@ -11,6 +11,7 @@ import {
   sessionTimeoutReason,
   touchSession
 } from '#/server/common/helpers/session-tokens.js'
+import { logInfo } from '#/server/common/helpers/logging/trace-log.js'
 
 export const BACKGROUND_POLL_HEADER = 'x-background-poll'
 
@@ -104,17 +105,19 @@ export const auth = {
       server.ext('onPostAuth', (request, h) => {
         const timedOut = sessionTimeoutReason(request)
         if (timedOut) {
-          request.logger?.info(
-            {
-              event: {
-                category: 'authentication',
-                action: 'session-end',
-                reason: 'session-timeout',
-                outcome: timedOut
-              }
+          logInfo({
+            logger: request.logger,
+            journey: 'AUTHENTICATION',
+            entity: 'SESSION',
+            fn: 'onPostAuth',
+            message: 'TIMED-OUT',
+            event: {
+              category: 'session',
+              action: 'session-end',
+              reason: 'session-timeout'
             },
-            'Session timed out'
-          )
+            data: { timeout: timedOut }
+          })
           clearSession(request)
         }
 

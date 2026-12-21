@@ -1,0 +1,21 @@
+{
+  "schema": "ai-attribution-file/2",
+  "path": "src/client/lib/sprints.js",
+  "added": 34,
+  "counts": {
+    "aiCompletion": 0,
+    "aiChat": 0,
+    "aiAgent": 1,
+    "aiModified": 0,
+    "pasted": 0,
+    "typed": 0,
+    "untracked": 33
+  },
+  "ranges": {
+    "ai-agent": "16",
+    "untracked": "2-5,12-15,18,24,27-33,38-39,43-49,52-53,90-94"
+  },
+  "ai": [
+    [16, "a", "9845a6a3", 0]
+  ]
+}

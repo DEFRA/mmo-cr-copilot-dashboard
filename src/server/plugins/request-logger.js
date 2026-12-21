@@ -1,6 +1,6 @@
 import hapiPino from 'hapi-pino'
 
-import { loggerOptions } from './logger-options.js'
+import { logDestination, loggerOptions } from './logger-options.js'
 
 const pathToIgnore = (_, request) =>
   request.path.startsWith('/public') ||
@@ -11,7 +11,8 @@ const requestLogger = {
   plugin: hapiPino,
   options: {
     ignoreFunc: pathToIgnore,
-    ...loggerOptions
+    ...loggerOptions,
+    ...(logDestination && { stream: logDestination })
   }
 }
 

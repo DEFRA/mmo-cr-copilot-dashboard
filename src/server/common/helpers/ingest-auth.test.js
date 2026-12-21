@@ -54,7 +54,10 @@ describe('#requireIngestToken', () => {
 
       expect(await requireIngestToken(request, h)).toBe(h.continue)
       expect(request.logger.warn).toHaveBeenCalledWith(
-        expect.stringContaining('INGEST_TOKEN is not set')
+        expect.objectContaining({
+          event: expect.objectContaining({ reason: 'token-not-configured' })
+        }),
+        expect.stringContaining('[INGEST][AUTHENTICATION][checkSharedToken]')
       )
     })
 
@@ -212,7 +215,7 @@ describe('#requireIngestToken', () => {
         expect.objectContaining({
           event: expect.objectContaining({ outcome: 'failure' })
         }),
-        'Rejected ingest request'
+        expect.stringContaining('[INGEST][AUTHENTICATION][reject][REJECTED]')
       )
     })
 

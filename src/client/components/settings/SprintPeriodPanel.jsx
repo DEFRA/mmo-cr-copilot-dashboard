@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 
 import { Panel } from '../dashboard'
+import { SprintSourceSection } from './SprintSourceSection'
 import {
   Button,
   DateInput,
@@ -12,6 +13,7 @@ import {
 } from '../govuk'
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard.js'
 import { jsonWrite } from '../../lib/api'
+import { hasJira } from '../../lib/jira'
 import { checkedWrite, toApiError } from '../../lib/api-errors'
 import { formatDate, parseDate, toDateParts } from '../../lib/onboarding'
 import {
@@ -52,6 +54,7 @@ export function SprintPeriodPanel({ project, onSaved, onDirtyChange }) {
   const [attempt, setAttempt] = useState(0)
   const [saving, setSaving] = useState(false)
   const [notice, setNotice] = useState(null)
+  const [sourceDirty, setSourceDirty] = useState(false)
 
   // A newly loaded sprint period replaces the edited copy.
   if (edit.from !== key) {
@@ -64,7 +67,7 @@ export function SprintPeriodPanel({ project, onSaved, onDirtyChange }) {
     setEdit((e) => ({ ...e, form: { ...e.form, ...update } }))
   }
 
-  useUnsavedGuard(dirty, onDirtyChange)
+  useUnsavedGuard(dirty || sourceDirty, onDirtyChange)
 
   const submit = async (event) => {
     event.preventDefault()
@@ -141,10 +144,19 @@ export function SprintPeriodPanel({ project, onSaved, onDirtyChange }) {
         </p>
         {project?.jira?.boardId && (
           <InsetText>
-            This project takes its sprints from its Jira board. The sprint
-            period here is used only when the board cannot be reached.
+            This project takes its sprints from its Jira board
+            {project.jira.boardLabel ? `, ${project.jira.boardLabel}` : ''}. The
+            sprint period here is used only when the board cannot be reached.
           </InsetText>
         )}
+        {hasJira(project) && (
+          <SprintSourceSection
+            project={project}
+            onSaved={onSaved}
+            onDirtyChange={setSourceDirty}
+          />
+        )}
+        <h3 className="govuk-heading-s">Fixed sprint period</h3>
         <form onSubmit={submit} noValidate>
           <TextInput
             id={lengthId}
