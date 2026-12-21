@@ -49,7 +49,7 @@ Import with `#/` (→ `src/`) and `#/test-helpers/` (→ `test-helpers/`).
 
 ## Conventions
 
-- Node >= 24, ES modules only. No semicolons, single quotes, no trailing commas.
+- Node >= 26, ES modules only. No semicolons, single quotes, no trailing commas.
 - **Client:** function components and hooks only; every subscribing effect returns cleanup; metric
   maths lives in `src/client/lib/selectors.js`, never in a component; all colour comes from Tailwind
   `@theme` tokens via `lib/palette.js`.

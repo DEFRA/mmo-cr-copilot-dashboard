@@ -28,6 +28,37 @@ const day = (n) =>
   screen.getByRole('button', { name: new RegExp(`\\b${n} October 2026`) })
 
 describe('#PeriodFilter', () => {
+  test('Should label a gap window and the Jira sprints', async () => {
+    const at = (d) => new Date(Date.UTC(2026, 9, d))
+    const sprintWindows = [
+      {
+        index: 10,
+        label: 'Between sprints',
+        state: 'gap',
+        start: at(13),
+        end: at(16)
+      },
+      {
+        index: 9,
+        label: 'CRAR Sprint 9',
+        state: 'closed',
+        start: at(1),
+        end: at(13)
+      }
+    ]
+    renderFilter({ sprintWindows })
+
+    expect(
+      screen.getByRole('button', { name: /Between sprints/ })
+    ).toBeVisible()
+    expect(
+      screen.getByText(/Showing the gap, Between sprints/)
+    ).toBeInTheDocument()
+
+    await openMenu()
+    expect(screen.getByText(/CRAR Sprint 9, /)).toBeVisible()
+  })
+
   test('Should use the project sprint calendar when supplied', async () => {
     const at = (d) => new Date(Date.UTC(2026, 9, d))
     const sprintWindows = [

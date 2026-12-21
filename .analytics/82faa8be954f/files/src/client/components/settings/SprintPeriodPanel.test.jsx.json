@@ -1,0 +1,17 @@
+{
+  "schema": "ai-attribution-file/2",
+  "path": "src/client/components/settings/SprintPeriodPanel.test.jsx",
+  "added": 151,
+  "counts": {
+    "aiCompletion": 0,
+    "aiChat": 0,
+    "aiAgent": 0,
+    "aiModified": 0,
+    "pasted": 0,
+    "typed": 0,
+    "untracked": 151
+  },
+  "ranges": {
+    "untracked": "15-17,19-35,65-71,73-83,85-94,96-99,101-102,104-113,115-123,125-127,129-136,138-140,142-143,145-150,152-161,163-164,166-168,170-177,179-181,183-187,189-191,193-195,197-200,202-204,228,240,263,270,274,304,307-310,315,339"
+  }
+}

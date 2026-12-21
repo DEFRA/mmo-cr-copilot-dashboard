@@ -8,6 +8,7 @@ import {
 import {
   complexityModelPayload,
   githubHandleParams,
+  jiraBoardPayload,
   jiraWorkflowPayload,
   jiraWorkflowWrite,
   leverageQuery,
@@ -170,6 +171,19 @@ export const projectProxyRoutes = [
       })
   },
   projectRead('/jira/statuses'),
+  projectRead('/jira/boards'),
+  {
+    method: 'PUT',
+    path: '/api/projects/{slug}/jira/board',
+    options: {
+      validate: { params: projectSlugParams, payload: jiraBoardPayload }
+    },
+    handler: (request, h) =>
+      forwardWrite(request, h, {
+        path: `${projectPath(request)}/jira/board`,
+        body: request.payload
+      })
+  },
   {
     method: 'PUT',
     path: '/api/projects/{slug}/sprint-calendar',

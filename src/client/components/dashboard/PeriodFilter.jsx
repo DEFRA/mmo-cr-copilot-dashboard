@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 
 import {
+  describeSprint,
   formatSprintRange,
   formatWindow,
   parseDateTime,
@@ -48,18 +49,82 @@ function rangeFailure(from, to) {
 
 function periodLabel({ isLive, selected, selectedIndex, start, end }) {
   if (selected) {
-    const range = formatSprintRange(selected.start, selected.end)
-    return `${SPRINT_NAMES[selectedIndex]}, ${range}`
+    return `${SPRINT_NAMES[selectedIndex]}, ${describeSprint(selected)}`
   }
   return isLive ? null : formatWindow(start, end)
 }
 
+/** Closes the open popover on an outside click, or on Escape with focus back on its toggle. */
+function useDismiss({ open, rootRef, toggleRef, onDismiss }) {
+  useEffect(() => {
+    if (!open) {
+      return undefined
+    }
+    const onPointerDown = (event) => {
+      if (!rootRef.current?.contains(event.target)) {
+        onDismiss()
+      }
+    }
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        onDismiss()
+        toggleRef.current?.focus()
+      }
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+    // onDismiss only sets state, so the listeners need not follow its identity.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open])
+}
+
+function LiveChip({ isLive, isGap, live, onClick }) {
+  const range = formatSprintRange(live.start, live.end)
+  return (
+    <button
+      type="button"
+      className="app-chip app-chip--live"
+      aria-pressed={isLive}
+      onClick={onClick}
+    >
+      <span className="app-pulse" aria-hidden="true" />
+      {isGap ? 'Between sprints' : 'Live sprint'}{' '}
+      <span className="app-chip__sub">
+        {isGap ? range : describeSprint(live)}
+      </span>
+    </button>
+  )
+}
+
+function ToggleLabel({ label }) {
+  if (!label) {
+    return 'Previous sprints'
+  }
+  return (
+    <span>
+      <span className="govuk-visually-hidden">Time period:</span> {label}
+    </span>
+  )
+}
+
+function statusText(label, live) {
+  if (label) {
+    return `Showing ${label}, a historical snapshot, not live`
+  }
+  const what = live.state === 'gap' ? 'the gap' : 'the live sprint'
+  return `Showing ${what}, ${describeSprint(live)}`
+}
+
 /** The live sprint, the previous ones, and which of them `start`/`end` match. */
-function periodSelection({ mode, start, end, sprintWindows, today }) {
+function periodSelection({ mode, start, end, sprintWindows, today, calendar }) {
   const windows =
     sprintWindows?.length > 0
       ? sprintWindows
-      : recentSprints(SHOWN_SPRINTS + 1, today)
+      : recentSprints(SHOWN_SPRINTS + 1, today, calendar)
   const sprints = windows.slice(1, SHOWN_SPRINTS + 1)
   const isLive = mode !== 'custom'
   const selectedIndex = isLive
@@ -69,11 +134,19 @@ function periodSelection({ mode, start, end, sprintWindows, today }) {
       )
   const selected = sprints[selectedIndex] ?? null
   const label = periodLabel({ isLive, selected, selectedIndex, start, end })
-  const live = windows[0] ?? sprintForDate(today)
-  const status = label
-    ? `Showing ${label}, a historical snapshot, not live`
-    : `Showing the live sprint, ${formatSprintRange(live.start, live.end)}`
-  return { live, sprints, isLive, selectedIndex, selected, label, status }
+  const live = windows[0] ?? sprintForDate(today, calendar)
+  const isGap = live.state === 'gap'
+  const status = statusText(label, live)
+  return {
+    live,
+    isGap,
+    sprints,
+    isLive,
+    selectedIndex,
+    selected,
+    label,
+    status
+  }
 }
 
 /**
@@ -81,7 +154,7 @@ function periodSelection({ mode, start, end, sprintWindows, today }) {
  * sprints popover (last 3 sprints) and a Custom period panel with quick ranges.
  * Controlled by `mode`, `start` and `end`; reports through the callbacks.
  * `sprintWindows` (newest first, from the project's server calendar) replaces
- * the local fixed cadence when supplied.
+ * the local fixed cadence when supplied; `calendar` drives that cadence.
  */
 export function PeriodFilter({
   mode,
@@ -90,7 +163,8 @@ export function PeriodFilter({
   onGoLive,
   onApplyRange,
   now,
-  sprintWindows
+  sprintWindows,
+  calendar
 }) {
   const ids = {
     popover: useId(),
@@ -118,14 +192,27 @@ export function PeriodFilter({
 
   const current = () => now ?? new Date()
   const today = current()
-  const { live, sprints, isLive, selectedIndex, selected, label, status } =
-    periodSelection({ mode, start, end, sprintWindows, today })
+  const {
+    live,
+    isGap,
+    sprints,
+    isLive,
+    selectedIndex,
+    selected,
+    label,
+    status
+  } = periodSelection({ mode, start, end, sprintWindows, today, calendar })
 
   useEffect(() => {
     const target = pendingFocus.current
     pendingFocus.current = null
     target?.current?.focus()
   })
+
+  const dismiss = () => {
+    setOpen(false)
+    setError(null)
+  }
 
   const close = (returnFocus = true) => {
     setOpen(false)
@@ -135,31 +222,7 @@ export function PeriodFilter({
     }
   }
 
-  useEffect(() => {
-    if (!open) {
-      return undefined
-    }
-    const onPointerDown = (event) => {
-      if (!rootRef.current?.contains(event.target)) {
-        setOpen(false)
-        setError(null)
-      }
-    }
-    const onKeyDown = (event) => {
-      if (event.key !== 'Escape') {
-        return
-      }
-      setOpen(false)
-      setError(null)
-      toggleRef.current?.focus()
-    }
-    document.addEventListener('mousedown', onPointerDown)
-    document.addEventListener('keydown', onKeyDown)
-    return () => {
-      document.removeEventListener('mousedown', onPointerDown)
-      document.removeEventListener('keydown', onKeyDown)
-    }
-  }, [open])
+  useDismiss({ open, rootRef, toggleRef, onDismiss: dismiss })
 
   const toggle = () => {
     if (open) {
@@ -250,18 +313,7 @@ export function PeriodFilter({
   return (
     <div className="app-period" ref={rootRef}>
       <fieldset className="app-period__controls" aria-label="Time period">
-        <button
-          type="button"
-          className="app-chip app-chip--live"
-          aria-pressed={isLive}
-          onClick={goLive}
-        >
-          <span className="app-pulse" aria-hidden="true" />
-          Live sprint{' '}
-          <span className="app-chip__sub">
-            {formatSprintRange(live.start, live.end)}
-          </span>
-        </button>
+        <LiveChip isLive={isLive} isGap={isGap} live={live} onClick={goLive} />
         <div className="app-period__menu">
           <button
             ref={toggleRef}
@@ -271,14 +323,7 @@ export function PeriodFilter({
             aria-controls={ids.popover}
             onClick={toggle}
           >
-            {label ? (
-              <span>
-                <span className="govuk-visually-hidden">Time period:</span>{' '}
-                {label}
-              </span>
-            ) : (
-              'Previous sprints'
-            )}
+            <ToggleLabel label={label} />
             <Icon name="chevron" size={16} />
           </button>
           <dialog

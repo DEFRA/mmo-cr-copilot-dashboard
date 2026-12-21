@@ -6,33 +6,38 @@ import { currentSprint, recentSprints } from '../lib/sprints'
 const SPRINT_COUNT = 4
 const LIVE = { mode: 'live', start: null, end: null }
 
-const calendarKey = (calendar) =>
-  calendar ? `${calendar.cadenceDays}|${calendar.anchorDate}` : null
+// Changing the sprint period or the Jira board must fetch the sprints again.
+const revisionKey = (project) => {
+  const { sprintCalendar: calendar, jira } = project ?? {}
+  return [
+    calendar?.cadenceDays,
+    calendar?.anchorDate,
+    jira?.boardId,
+    jira?.boardSource
+  ].join('|')
+}
 
 const windowStamp = (start, end) =>
   `${new Date(start).getTime()}-${new Date(end).getTime()}`
 
 /**
- * The global time-window filter: live is the current sprint, custom a chosen
- * [start, end) range. Server sprints are used only when the newest contains today.
+ * The global time-window filter: live is the current sprint (or the gap
+ * between Jira sprints), custom a chosen [start, end) range. Server sprints are
+ * used whenever there are any; the project's sprint calendar covers loading and
+ * errors.
  */
-export function useTimeWindow(activeSlug, sprintCalendar) {
+export function useTimeWindow(activeSlug, project) {
+  const sprintCalendar = project?.sprintCalendar
   const [filter, setFilter] = useState(LIVE)
   const { sprints: projectSprints } = useProjectSprints(
     activeSlug,
     SPRINT_COUNT,
-    calendarKey(sprintCalendar)
+    revisionKey(project)
   )
-  const serverSprints = useMemo(() => {
-    const now = Date.now()
-    const live = projectSprints[0]
-    const current =
-      live && live.start.getTime() <= now && now < live.end.getTime()
-    return current ? projectSprints : []
-  }, [projectSprints])
+  const serverSprints = projectSprints
   const liveWindow = useMemo(
-    () => serverSprints[0] ?? currentSprint(),
-    [serverSprints]
+    () => serverSprints[0] ?? currentSprint(sprintCalendar),
+    [serverSprints, sprintCalendar]
   )
   const isLive = filter.mode === 'live'
 
@@ -54,8 +59,10 @@ export function useTimeWindow(activeSlug, sprintCalendar) {
   )
   const trendSprints = useMemo(
     () =>
-      serverSprints.length > 0 ? serverSprints : recentSprints(SPRINT_COUNT),
-    [serverSprints]
+      serverSprints.length > 0
+        ? serverSprints
+        : recentSprints(SPRINT_COUNT, new Date(), sprintCalendar),
+    [serverSprints, sprintCalendar]
   )
 
   // Restarts the commit-stream replay when the window changes, not when data appends.
@@ -74,6 +81,7 @@ export function useTimeWindow(activeSlug, sprintCalendar) {
     isLive,
     activeWindow,
     serverSprints,
+    sprintCalendar,
     sonarAsOf,
     trendSprints,
     windowKey,

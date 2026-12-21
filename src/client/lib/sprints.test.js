@@ -1,5 +1,6 @@
 import {
   SPRINT_LENGTH_DAYS,
+  describeSprint,
   sprintForDate,
   currentSprint,
   recentSprints,
@@ -11,6 +12,46 @@ import {
   parseDateTime,
   sprintPeriodErrors
 } from './sprints.js'
+
+describe('sprint calendar', () => {
+  const calendar = { cadenceDays: 7, anchorDate: '2026-11-02T00:00:00.000Z' }
+
+  test('Should count sprints from the given calendar', () => {
+    const sprint = sprintForDate(new Date('2026-11-10T12:00:00.000Z'), calendar)
+
+    expect(sprint.index).toBe(1)
+    expect(sprint.start.toISOString()).toBe('2026-11-09T00:00:00.000Z')
+    expect(sprint.end.toISOString()).toBe('2026-11-16T00:00:00.000Z')
+  })
+
+  test('Should list recent sprints of the given length, newest first', () => {
+    const sprints = recentSprints(
+      2,
+      new Date('2026-11-10T12:00:00.000Z'),
+      calendar
+    )
+
+    expect(sprints.map((s) => s.index)).toEqual([1, 0])
+    expect(sprints[1].start.toISOString()).toBe('2026-11-02T00:00:00.000Z')
+  })
+
+  test('Should use the project calendar for the current sprint', () => {
+    const { start, end } = currentSprint(calendar)
+
+    expect(end - start).toBe(7 * 24 * 60 * 60 * 1000)
+    expect(start.getTime()).toBeLessThanOrEqual(Date.now())
+  })
+
+  test('Should describe a sprint by its name and range', () => {
+    const start = new Date(2026, 9, 14)
+    const end = new Date(2026, 9, 28)
+
+    expect(describeSprint({ start, end, label: 'Between sprints' })).toBe(
+      'Between sprints, 14–27 Oct'
+    )
+    expect(describeSprint({ start, end })).toBe('14–27 Oct')
+  })
+})
 
 describe('#sprintPeriodErrors', () => {
   const start = { day: '2', month: '11', year: '2026' }

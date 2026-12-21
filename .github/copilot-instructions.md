@@ -158,7 +158,7 @@ you write anything:
 
 ## 5. Tech stack (current decisions)
 
-**Server** — Node >= 24, ES modules, Hapi 21, convict, Nunjucks (shell only), joi, pino/ECS,
+**Server** — Node >= 26, ES modules, Hapi 21, convict, Nunjucks (shell only), joi, pino/ECS,
 `@hapi/yar` + Catbox Redis sessions, blankie CSP. Use the `#/` import alias for `src/`.
 
 **Client** — React 19 (function components and hooks only), Vite, Tailwind CSS v4 (CSS-first

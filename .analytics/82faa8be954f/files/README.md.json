@@ -1,0 +1,21 @@
+{
+  "schema": "ai-attribution-file/2",
+  "path": "README.md",
+  "added": 36,
+  "counts": {
+    "aiCompletion": 0,
+    "aiChat": 0,
+    "aiAgent": 1,
+    "aiModified": 0,
+    "pasted": 0,
+    "typed": 0,
+    "untracked": 35
+  },
+  "ranges": {
+    "ai-agent": "377",
+    "untracked": "57,148-151,223,357,359-361,363-376,379-384,386,388-390,392"
+  },
+  "ai": [
+    [377, "a", "78a275e8", 0]
+  ]
+}

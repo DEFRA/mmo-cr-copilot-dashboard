@@ -539,6 +539,66 @@ describe('#api proxy routes', () => {
     })
   })
 
+  describe('Project Jira board', () => {
+    const base = '/api/projects/ALPH/jira'
+
+    test('Should list the boards from the backend', async () => {
+      fetchMock.mockResponse(
+        JSON.stringify({ boards: [{ id: 7, label: 'ALPH board' }] })
+      )
+
+      const { statusCode, result } = await server.inject(`${base}/boards`)
+
+      expect(statusCode).toBe(statusCodes.ok)
+      expect(upstreamUrl()).toBe(`${BACKEND}${base}/boards`)
+      expect(result).toEqual({ boards: [{ id: 7, label: 'ALPH board' }] })
+    })
+
+    test.each([[7], [null]])(
+      'Should forward a board choice of %s',
+      async (boardId) => {
+        fetchMock.mockResponse(JSON.stringify({ slug: 'ALPH' }))
+
+        const { statusCode } = await write({
+          method: 'PUT',
+          url: `${base}/board`,
+          payload: { boardId, extra: true }
+        })
+
+        expect(statusCode).toBe(statusCodes.ok)
+        expect(upstreamUrl()).toBe(`${BACKEND}${base}/board`)
+        expect(fetchMock.mock.calls[0][1].method).toBe('PUT')
+        expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ boardId })
+      }
+    )
+
+    test.each([
+      ['no board', {}],
+      ['a zero board', { boardId: 0 }],
+      ['a text board', { boardId: 'x' }]
+    ])('Should reject %s without calling the backend', async (_, payload) => {
+      const { statusCode } = await write({
+        method: 'PUT',
+        url: `${base}/board`,
+        payload
+      })
+
+      expect(statusCode).toBe(statusCodes.badRequest)
+      expect(fetchMock).not.toHaveBeenCalled()
+    })
+
+    test('Should refuse a write without the CSRF header', async () => {
+      const { statusCode } = await server.inject({
+        method: 'PUT',
+        url: `${base}/board`,
+        payload: { boardId: 7 }
+      })
+
+      expect(statusCode).toBe(statusCodes.forbidden)
+      expect(fetchMock).not.toHaveBeenCalled()
+    })
+  })
+
   describe('Project Jira workflow', () => {
     const base = '/api/projects/ALPH/jira'
     const body = {
@@ -851,12 +911,13 @@ describe('#api proxy routes', () => {
           event: {
             category: 'iam',
             action: 'access-denied',
+            outcome: 'failure',
             reason: 'admin-role'
-          },
-          user: { id: 'user-oid' }
+          }
         },
-        'Access denied'
+        expect.stringContaining('[AUTHORISATION][ACCESS][logAccessDenied]')
       )
+      expect(JSON.stringify(warn.mock.calls)).not.toContain('user-oid')
     })
   })
 
@@ -1089,14 +1150,14 @@ describe('#api proxy routes', () => {
           slug: 'BETA',
           name: 'Alpha',
           sonarProjectKey: 'DEFRA_alpha',
-          jira: { boardId: 7, waitingStatuses: ['Blocked'] }
+          jira: { boardId: 7, storyPointsField: 'customfield_1' }
         }
       })
 
       expect(statusCode).toBe(statusCodes.ok)
       expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
         name: 'Alpha',
-        jira: { boardId: 7 }
+        jira: { storyPointsField: 'customfield_1' }
       })
     })
 

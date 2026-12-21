@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 
 import { config } from '#/config/config.js'
 import { createLogger } from '#/server/common/helpers/logging/logger.js'
+import { logError } from '#/server/common/helpers/logging/trace-log.js'
 
 /**
  * Resolves the script and stylesheet URLs for the React entry point.
@@ -34,7 +35,13 @@ function readManifest() {
   try {
     cachedManifest = JSON.parse(readFileSync(manifestPath, 'utf-8'))
   } catch {
-    logger.error(`Vite manifest not found at ${manifestPath}`)
+    logError({
+      logger,
+      journey: 'STARTUP',
+      entity: 'VITE-MANIFEST',
+      fn: 'readManifest',
+      message: 'NOT-FOUND'
+    })
     cachedManifest = {}
   }
 

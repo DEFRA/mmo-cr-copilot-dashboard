@@ -1,0 +1,23 @@
+{
+  "schema": "ai-attribution-file/2",
+  "path": ".vite/setup-client.js",
+  "added": 12,
+  "counts": {
+    "aiCompletion": 0,
+    "aiChat": 0,
+    "aiAgent": 3,
+    "aiModified": 0,
+    "pasted": 0,
+    "typed": 0,
+    "untracked": 9
+  },
+  "ranges": {
+    "ai-agent": "17-19",
+    "untracked": "8-16"
+  },
+  "ai": [
+    [17, "a", "ee44a98c", 0],
+    [18, "a", "9845a6a3", 0],
+    [19, "a", "9845a6a3", 0]
+  ]
+}
